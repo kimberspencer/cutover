@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3a5f">
+  <meta name="description" content="Cutover: triage a fictional university website migration, one card at a time.">
+  <title>Cutover v2 · Central State Web Admin</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231f3a5f'/%3E%3Cpath d='M3 4h10v8H3z' fill='%23fff'/%3E%3Cpath d='M5 6h6v1H5zM5 8h4v1H5z' fill='%231f3a5f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="titlebar">
+      <span class="logo" aria-hidden="true">CSU</span>
+      <span class="appname">Central State · Web Admin</span>
+      <span class="ver">Cutover v2</span>
+      <button data-act="menu" aria-label="Menu">☰</button>
+    </header>
+    <nav class="toolbar" id="toolbar" aria-label="Breadcrumb"></nav>
+    <main id="screen"><p class="muted">Loading the admin panel…</p></main>
+  </div>
+  <div class="actionbar" id="actionbar" hidden></div>
+  <div class="modal" id="modal" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p style="padding:1em">Cutover needs JavaScript. So does the new CMS.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
