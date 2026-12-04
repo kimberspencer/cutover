@@ -1,95 +1,91 @@
-// Balance simulator for the latest version (v2). `--v1` runs the v1 sim.
-// Bots see what the player sees: reported data until they audit.
-// Usage: node tools/sim.mjs [runs] [--v1]
-if (process.argv.includes("--v1")) {
-  process.argv = process.argv.filter((a) => a !== "--v1");
-  await import("./sim-v1.mjs");
+// Balance simulator for the latest version (v3).
+// Bots see what a player sees: the numbers and the owner's claim, until they check.
+// Usage: node tools/sim.mjs [runs] [--v2 | --v1]
+if (process.argv.includes("--v1") || process.argv.includes("--v2")) {
+  const v = process.argv.includes("--v1") ? "v1" : "v2";
+  process.argv = process.argv.filter((a) => a !== "--v1" && a !== "--v2");
+  await import(`./sim-${v}.mjs`);
   process.exit(0);
 }
-const { newGame, currentCard, choicesFor, choose, nextWeek, requestFor } = await import("../v2/js/state.js");
-const { visibleFacts, isShaky } = await import("../v2/js/truth.js");
-const { PAGE_BY_ID } = await import("../v2/data/pages.js");
+
+const G = await import("../v3/js/state.js");
+const { PAGE_BY_ID } = await import("../v3/data/pages.js");
+const { regrets } = await import("../v3/js/scoring.js");
 
 const RUNS = Number(process.argv[2] || 1000);
-const enabled = (ch, k) => ch.find((x) => x.key === k && x.enabled);
-function first(ch, prefs) {
-  for (const k of prefs) if (enabled(ch, k)) return k;
-  return ch.find((x) => x.enabled).key;
+const ok = (ch, k) => ch.find((c) => c.key === k && c.enabled);
+const firstOk = (ch, keys) => keys.find((k) => ok(ch, k)) || "later";
+
+function pageByUse(ch, use, required) {
+  if (required || use >= 2) return firstOk(ch, ["rebuild", "copy", "later"]);
+  if (use === 1) return firstOk(ch, ["copy", "later"]);
+  return firstOk(ch, ["delete", "later"]);
 }
 
-function other(s, card, ch) {
-  if (card.kind === "request") {
-    const r = requestFor(card);
-    if (r.risk) return "decline";
-    if (r.declineRisk && enabled(ch, "accept")) return "accept";
-    return s.mood[card.ref] <= 0 && r.cost <= 4 ? first(ch, ["accept", "decline"]) : "decline";
-  }
-  if (card.kind === "problem") return first(ch, ["fix", "ignore"]);
-  if (card.kind === "surprise") return first(ch, ch.map((c) => c.key)); // first affordable option is the "careful" one
-  return ch[0].key;
-}
-
-// A sensible player who believes the card.
-function sensible(s, card, ch, f) {
-  const keep = f.required || f.visits >= 800 || f.priority === "Critical" && f.visits >= 200;
-  if (!keep) return first(ch, f.inbound > 20 ? ["redirect", "sunset", "phase2"] : ["sunset", "redirect", "phase2"]);
-  const big = f.visits >= 5000;
-  if (f.required || big || (f.complexity === "high" && f.visits >= 2000)) {
-    const pagesLeft = s.stack.filter((c) => c.kind === "page").length;
-    const cost = ch.find((c) => c.key === "rebuild").hours;
-    if (s.hours - cost >= pagesLeft * 1.5) return first(ch, ["rebuild", "template", "phase2"]);
-    return f.complexity === "high" ? "phase2" : first(ch, ["template", "phase2"]);
-  }
-  if (f.complexity === "high") return "phase2";
-  return first(ch, ["template", "phase2"]);
+function others(s, card, ch, reserve) {
+  if (card.kind === "person") return ch[0].enabled && s.hours - ch[0].hours >= reserve ? "yes" : "no";
+  return ch[0].enabled ? "opt0" : "opt1";
 }
 
 const STRATEGIES = {
-  "template-all": (s, card, ch) => card.kind === "page" ? first(ch, ["template", "phase2"]) : card.kind === "request" ? first(ch, ["accept", "decline"]) : other(s, card, ch),
-  "rebuild-all": (s, card, ch) => card.kind === "page" ? first(ch, ["rebuild", "template", "phase2"]) : card.kind === "request" ? "decline" : other(s, card, ch),
-  random: (s, card, ch) => { const ok = ch.filter((c) => c.enabled); return ok[Math.floor(Math.random() * ok.length)].key; },
-  trusting: (s, card, ch) => card.kind === "page" ? sensible(s, card, ch, visibleFacts(s, card.ref)) : other(s, card, ch),
-  auditor: (s, card, ch) => {
-    if (card.kind !== "page") return other(s, card, ch);
-    const f = visibleFacts(s, card.ref);
-    const plan = sensible(s, card, ch, f);
-    if (!f.audited && enabled(ch, "audit") && s.hours >= 6) {
-      const src = f.src;
-      // Audit when a shaky field is the one driving an expensive or risky call.
-      const shakyVisits = isShaky(src.visits), shakyReq = isShaky(src.required), shakyLen = isShaky(src.complexity), shakyLinks = isShaky(src.inbound);
-      const upd = PAGE_BY_ID[card.ref].updated; // the last-updated date is always true
-      const odd = shakyVisits && ((f.visits >= 5000 && upd < "2021") || (f.visits < 800 && upd >= "2024"));
-      if (plan === "rebuild" && (odd || (shakyLen && f.complexity !== "high"))) return "audit";
-      if ((plan === "sunset" || plan === "redirect") && (shakyReq || shakyLinks || odd)) return "audit";
-      if (plan === "template" && shakyLen && f.visits >= 2000) return "audit";
-    }
-    return plan;
+  "copy everything": (s, card, ch) => card.kind === "page" ? firstOk(ch, ["copy", "later"]) : others(s, card, ch, 0),
+  "rebuild everything": (s, card, ch) => card.kind === "page" ? firstOk(ch, ["rebuild", "copy", "later"]) : others(s, card, ch, 0),
+  "careful, trusts the numbers": (s, card, ch) => {
+    if (card.kind !== "page") return others(s, card, ch, 3);
+    const v = G.pageView(s, card.id);
+    return pageByUse(ch, v.use, v.page.required);
+  },
+  "careful, checks mismatches": (s, card, ch) => {
+    if (card.kind !== "page") return others(s, card, ch, 3);
+    let v = G.pageView(s, card.id);
+    if (v.disagree && G.canCheck(s, card)) return "check";
+    return pageByUse(ch, v.use, v.page.required);
+  },
+  "perfect information": (s, card, ch) => {
+    if (card.kind !== "page") return others(s, card, ch, 3);
+    const p = PAGE_BY_ID[card.id];
+    return pageByUse(ch, p.use, p.required);
+  },
+  random: (s, card, ch) => {
+    const en = ch.filter((c) => c.enabled);
+    return en[Math.floor(Math.random() * en.length)].key;
   },
 };
 
-function play(strategy, seed) {
-  const s = newGame(seed);
+function play(seed, strat) {
+  const s = G.newGame(seed);
   let guard = 0;
-  while (s.screen !== "launch" && guard++ < 5000) {
-    if (s.screen === "weekEnd") { nextWeek(s); continue; }
-    const card = currentCard(s);
-    const ch = choicesFor(s, card);
-    const key = strategy(s, card, ch);
-    if (!choose(s, key)) throw new Error(`choice rejected: ${key} on ${card.kind}:${card.ref}`);
+  while (s.screen !== "reveal" && guard++ < 200) {
+    if (s.screen === "weekEnd") { G.nextWeek(s); continue; }
+    const card = G.currentCard(s);
+    const key = strat(s, card, G.choicesFor(s, card));
+    if (!G.choose(s, key)) throw new Error(`bad choice ${key}`);
   }
-  if (s.screen !== "launch") throw new Error("run did not finish");
-  return s.result;
+  return s;
 }
 
-const pct = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))];
+const GRADES = ["A", "B", "C", "D", "F"];
+console.log(`v3 · ${RUNS} runs per strategy\n`);
+console.log("strategy".padEnd(30), "mean", " min", " max", "  pages clean people", "  " + GRADES.map((g) => g.padStart(4)).join(""), "  left");
 for (const [name, strat] of Object.entries(STRATEGIES)) {
-  const res = [];
-  for (let i = 0; i < RUNS; i++) res.push(play(strat, 1000 + i));
-  const scores = res.map((r) => r.score).sort((a, b) => a - b);
-  const grades = {};
-  for (const r of res) grades[r.grade] = (grades[r.grade] || 0) + 1;
-  const avg = (f) => (res.reduce((n, r) => n + f(r), 0) / res.length).toFixed(2);
-  console.log(`${name.padEnd(13)} mean ${avg((r) => r.score).padStart(6)}  p10 ${pct(scores, .1)}  p50 ${pct(scores, .5)}  p90 ${pct(scores, .9)}  ` +
-    `Q ${avg((r) => r.quality)} C ${avg((r) => r.coverage)} G ${avg((r) => r.goodwill)} pen ${avg((r) => r.penalties)} news ${avg((r) => r.news)} audits ${avg((r) => r.audits)}  ` +
-    Object.entries(grades).sort().map(([g, n]) => `${g}:${n}`).join(" "));
+  const scores = [], parts = { pages: 0, cleanup: 0, people: 0 }, grades = {};
+  let left = 0;
+  for (let i = 0; i < RUNS; i++) {
+    const s = play(1000 + i, strat);
+    const r = s.result;
+    scores.push(r.score);
+    for (const k in parts) parts[k] += r.parts[k].score;
+    grades[r.grade] = (grades[r.grade] || 0) + 1;
+    left += s.hours;
+  }
+  const mean = scores.reduce((a, b) => a + b, 0) / RUNS;
+  console.log(
+    name.padEnd(30), mean.toFixed(1).padStart(4), String(Math.min(...scores)).padStart(4), String(Math.max(...scores)).padStart(4),
+    "  " + ["pages", "cleanup", "people"].map((k) => (parts[k] / RUNS).toFixed(0).padStart(5)).join(" "),
+    "  " + GRADES.map((g) => (((grades[g] || 0) / RUNS) * 100).toFixed(0).padStart(3) + "%").join(""),
+    "  " + (left / RUNS).toFixed(1),
+  );
 }
+
+// Sanity check: the report's "what would have done better" runs without error.
+regrets(play(7, STRATEGIES.random).decisions);
