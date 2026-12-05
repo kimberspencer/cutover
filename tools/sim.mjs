@@ -1,16 +1,17 @@
-// Balance simulator for the latest version (v3).
+// Balance simulator for the latest version (v4).
 // Bots see what a player sees: the numbers and the owner's claim, until they check.
-// Usage: node tools/sim.mjs [runs] [--v2 | --v1]
-if (process.argv.includes("--v1") || process.argv.includes("--v2")) {
-  const v = process.argv.includes("--v1") ? "v1" : "v2";
-  process.argv = process.argv.filter((a) => a !== "--v1" && a !== "--v2");
-  await import(`./sim-${v}.mjs`);
-  process.exit(0);
+// Usage: node tools/sim.mjs [runs] [--v3 | --v2 | --v1]
+for (const v of ["v1", "v2", "v3"]) {
+  if (process.argv.includes(`--${v}`)) {
+    process.argv = process.argv.filter((a) => a !== `--${v}`);
+    await import(`./sim-${v}.mjs`);
+    process.exit(0);
+  }
 }
 
-const G = await import("../v3/js/state.js");
-const { PAGE_BY_ID } = await import("../v3/data/pages.js");
-const { regrets } = await import("../v3/js/scoring.js");
+const G = await import("../v4/js/state.js");
+const { PAGE_BY_ID } = await import("../v4/data/pages.js");
+const { regrets } = await import("../v4/js/scoring.js");
 
 const RUNS = Number(process.argv[2] || 1000);
 const ok = (ch, k) => ch.find((c) => c.key === k && c.enabled);
@@ -22,27 +23,38 @@ function pageByUse(ch, use, required) {
   return firstOk(ch, ["delete", "later"]);
 }
 
-function others(s, card, ch, reserve) {
-  if (card.kind === "person") return ch[0].enabled && s.hours - ch[0].hours >= reserve ? "yes" : "no";
-  return ch[0].enabled ? "opt0" : "opt1";
+// Page play for the bots that care about people: check mismatches, then go by use.
+function carefulPage(s, card, ch) {
+  const v = G.pageView(s, card.id);
+  if (v.disagree && G.canCheck(s, card)) return "check";
+  return pageByUse(ch, v.use, v.page.required);
+}
+
+// Requests and office cards.
+const freeOption = (ch) => ch.filter((c) => c.hours === 0).at(-1)?.key || ch.at(-1).key;
+const yesAll = (s, card, ch) => card.kind === "person" ? (ok(ch, "yes") ? "yes" : "no") : (ch[0].enabled ? "opt0" : freeOption(ch));
+const noAll = (s, card, ch) => card.kind === "person" ? "no" : freeOption(ch);
+
+// Someone who reads people well: the best answer to each request, judged by hand.
+const READS = { 1: { dusty: "no", brenda: "yes", theo: "yes" }, "2a": { dusty: "no", brenda: "no", theo: "no" }, "2d": { dusty: "yes", brenda: "yes", theo: "yes" } };
+const OFFICE_PICK = { fridge: 0, cake: 0, signup: 0, meeting: 2, replyall: 0, calendar: 0, vendor: 0 };
+function readsPeople(s, card, ch) {
+  if (card.kind === "person") {
+    const want = READS[G.personStep(s, card).key][card.who];
+    return want === "yes" && !ok(ch, "yes") ? "no" : want;
+  }
+  const k = `opt${OFFICE_PICK[card.id]}`;
+  return ok(ch, k) ? k : freeOption(ch);
 }
 
 const STRATEGIES = {
-  "copy everything": (s, card, ch) => card.kind === "page" ? firstOk(ch, ["copy", "later"]) : others(s, card, ch, 0),
-  "rebuild everything": (s, card, ch) => card.kind === "page" ? firstOk(ch, ["rebuild", "copy", "later"]) : others(s, card, ch, 0),
-  "careful, trusts the numbers": (s, card, ch) => {
-    if (card.kind !== "page") return others(s, card, ch, 3);
-    const v = G.pageView(s, card.id);
-    return pageByUse(ch, v.use, v.page.required);
-  },
-  "careful, checks mismatches": (s, card, ch) => {
-    if (card.kind !== "page") return others(s, card, ch, 3);
-    let v = G.pageView(s, card.id);
-    if (v.disagree && G.canCheck(s, card)) return "check";
-    return pageByUse(ch, v.use, v.page.required);
-  },
-  "perfect information": (s, card, ch) => {
-    if (card.kind !== "page") return others(s, card, ch, 3);
+  "copy everything, yes to all": (s, card, ch) => card.kind === "page" ? firstOk(ch, ["copy", "later"]) : yesAll(s, card, ch),
+  "rebuild everything, yes to all": (s, card, ch) => card.kind === "page" ? firstOk(ch, ["rebuild", "copy", "later"]) : yesAll(s, card, ch),
+  "careful pages, yes to all": (s, card, ch) => card.kind === "page" ? carefulPage(s, card, ch) : yesAll(s, card, ch),
+  "careful pages, no to all": (s, card, ch) => card.kind === "page" ? carefulPage(s, card, ch) : noAll(s, card, ch),
+  "careful pages, reads people": (s, card, ch) => card.kind === "page" ? carefulPage(s, card, ch) : readsPeople(s, card, ch),
+  "perfect pages, reads people": (s, card, ch) => {
+    if (card.kind !== "page") return readsPeople(s, card, ch);
     const p = PAGE_BY_ID[card.id];
     return pageByUse(ch, p.use, p.required);
   },
@@ -53,9 +65,10 @@ const STRATEGIES = {
 };
 
 function play(seed, strat) {
-  const s = G.newGame(seed);
+  const s = G.newGame(seed, { name: "Sim", intro: false });
   let guard = 0;
-  while (s.screen !== "reveal" && guard++ < 200) {
+  while (s.screen !== "reveal" && guard++ < 300) {
+    if (s.screen === "talk") { G.endTalk(s); continue; }
     if (s.screen === "weekEnd") { G.nextWeek(s); continue; }
     const card = G.currentCard(s);
     const key = strat(s, card, G.choicesFor(s, card));
@@ -65,11 +78,11 @@ function play(seed, strat) {
 }
 
 const GRADES = ["A", "B", "C", "D", "F"];
-console.log(`v3 · ${RUNS} runs per strategy\n`);
-console.log("strategy".padEnd(30), "mean", " min", " max", "  pages clean people", "  " + GRADES.map((g) => g.padStart(4)).join(""), "  left");
+console.log(`v4 · ${RUNS} runs per strategy\n`);
+console.log("strategy".padEnd(32), "mean", " min", " max", "  pages clean people", "  " + GRADES.map((g) => g.padStart(4)).join(""), "  left  talks");
 for (const [name, strat] of Object.entries(STRATEGIES)) {
   const scores = [], parts = { pages: 0, cleanup: 0, people: 0 }, grades = {};
-  let left = 0;
+  let left = 0, talks = 0;
   for (let i = 0; i < RUNS; i++) {
     const s = play(1000 + i, strat);
     const r = s.result;
@@ -77,13 +90,14 @@ for (const [name, strat] of Object.entries(STRATEGIES)) {
     for (const k in parts) parts[k] += r.parts[k].score;
     grades[r.grade] = (grades[r.grade] || 0) + 1;
     left += s.hours;
+    talks += s.talks || 0;
   }
   const mean = scores.reduce((a, b) => a + b, 0) / RUNS;
   console.log(
-    name.padEnd(30), mean.toFixed(1).padStart(4), String(Math.min(...scores)).padStart(4), String(Math.max(...scores)).padStart(4),
+    name.padEnd(32), mean.toFixed(1).padStart(4), String(Math.min(...scores)).padStart(4), String(Math.max(...scores)).padStart(4),
     "  " + ["pages", "cleanup", "people"].map((k) => (parts[k] / RUNS).toFixed(0).padStart(5)).join(" "),
     "  " + GRADES.map((g) => (((grades[g] || 0) / RUNS) * 100).toFixed(0).padStart(3) + "%").join(""),
-    "  " + (left / RUNS).toFixed(1),
+    "  " + (left / RUNS).toFixed(1).padStart(4), "  " + (talks / RUNS).toFixed(1),
   );
 }
 

@@ -1,0 +1,117 @@
+// Office life: things that happen around the migration. Each run gets two.
+// Option effects work like request answers (see people.js): cost (hours now),
+// mood {person: change}, hint (the visible cost, shown on the button), legal,
+// damage (points off "Important pages"), note, talk (talking head) and scene
+// (shown on launch day if this choice turns out to be a mistake).
+
+export const OFFICE = [
+  {
+    id: "fridge", icon: "🧊", title: "The break-room fridge",
+    body: "There's a smell in the break room. The cleaning rota taped to the fridge says it's Web Services' week. Nobody on your team remembers agreeing to that. The rota is from 2017.",
+    options: [
+      { label: "Clean it yourself", cost: 1, mood: { kit: 1, brenda: 1 }, hint: "An hour of your week.",
+        note: "You cleaned the fridge. There was a yogurt from before the pandemic.",
+        talk: { who: "kit", line: "{name} cleaned it. Alone. With gloves from the chemistry lab. [pause] I'd follow {name} anywhere. Not into that fridge again. But anywhere else." } },
+      { label: "Ask Kit to do it", cost: 0, mood: { kit: -1 }, hint: "Free for you.",
+        note: "Kit cleaned the fridge.",
+        talk: { who: "kit", line: "I was asked to clean the fridge because it's 'our week.' [pause] I wasn't here in 2017. I checked." } },
+      { label: "Leave it. Not your fridge", cost: 0, mood: { brenda: -1, theo: -1 }, hint: "Free.",
+        note: "You closed the break-room door and walked away.",
+        talk: { who: "theo", line: "There is a health code. I've read it. [pause] I read it out loud to the fridge. Nothing changed." },
+        scene: { fmt: "note", text: "On launch day, Facilities officially condemned the break-room fridge. The notice is laminated. Brenda has opinions about the font." } },
+    ],
+  },
+  {
+    id: "cake", icon: "🎂", title: "Cake in the conference room",
+    body: "There's birthday cake in Conference Room B for someone in Payroll. Nobody on your team has met them. Brenda organized it and has been passing the card around for a week. Kit is in the middle of a rebuild.",
+    options: [
+      { label: "Both of you go. Sing. Have cake", cost: 2, mood: { kit: 1, brenda: 1 }, hint: "Two hours, all in.",
+        note: "You sang. Kit had two slices. Nobody found out the birthday person's name.",
+        talk: { who: "brenda", line: "Web Services came. Both of them. [pause] They signed the card with their actual names. You'd be surprised how rare that is." } },
+      { label: "Sign the card 'Web Services' and keep working", cost: 0, mood: { brenda: -1 }, hint: "Free.",
+        note: "You signed the card 'Web Services'.",
+        talk: { who: "brenda", line: "'Web Services.' On a birthday card. [pause] It's a department. It's not a feeling." } },
+      { label: "Skip it. There's a launch", cost: 0, mood: { kit: -1, brenda: -1 }, hint: "Free.",
+        note: "You kept working. The cake was gone by 2:20.",
+        talk: { who: "kit", line: "There was cake forty feet away. [long pause] I could smell it. It was lemon." } },
+    ],
+  },
+  {
+    id: "signup", icon: "📝", title: "The sign-up sheet",
+    body: "Two weeks ago Brenda taped a sign-up sheet for the launch-party potluck to the fridge. It has no names on it. Brenda has asked Web Services to 'lead by example.'",
+    options: [
+      { label: "Sign up, and actually bring something", cost: 1, mood: { brenda: 1 }, hint: "An hour to shop and cook.",
+        note: "You signed up for chips. Brenda added a label: 'CHIPS ({name}).'",
+        talk: { who: "brenda", line: "First name on the sheet. [pause] It says 'chips.' That's fine. Chips are a start." } },
+      { label: "Sign up yourself and Kit", cost: 0, mood: { brenda: 1, kit: -1 }, hint: "Free for you.",
+        note: "You signed up for chips. You signed Kit up for 'a main.'",
+        talk: { who: "kit", line: "I've been signed up for 'a main.' [pause] I own one pot. It's for soup. I don't make soup." } },
+      { label: "Don't sign it", cost: 0, mood: { brenda: -1 }, hint: "Free.",
+        note: "The sheet is still blank.",
+        talk: { who: "brenda", line: "Nobody signed. That's fine. I'll bring everything. [pause] I've made a spreadsheet of what everything is." },
+        scene: { fmt: "note", text: "The launch party had one bag of ice and a handwritten sign that said 'Thank you, everyone.' Brenda stood next to it for an hour, holding the label maker." } },
+    ],
+  },
+  {
+    id: "meeting", icon: "🗓️", title: "A meeting that could be an email",
+    body: "Dusty invited 14 people, including you and Kit, to a 90-minute 'Launch Vision Kickoff.' The whole agenda is one word: 'Discuss.' Launch is soon.",
+    options: [
+      { label: "Both of you go", cost: 3, mood: { dusty: 1, kit: -1 }, hint: "Dusty will be pleased. Kit has to go.",
+        note: "You both went. Everyone discussed.",
+        talk: { who: "kit", line: "Ninety minutes. At the end someone asked what we'd decided. [pause] Dusty said 'Great question.' And then we left." } },
+      { label: "You go. Kit keeps working", cost: 2, mood: { dusty: 1 }, hint: "Dusty will be pleased.",
+        note: "You went and took notes.",
+        talk: { who: "dusty", line: "{name} came and took notes. [pause] I didn't know we were taking notes. Now there are notes. It feels official." } },
+      { label: "Ask if it can be an email", cost: 0, mood: { dusty: -1, kit: 1 }, hint: "Free. Dusty may feel it.",
+        note: "You asked if it could be an email.",
+        talk: { who: "dusty", line: "{name} asked if it could be an email. [long pause] It could. That's the part that hurts." } },
+    ],
+  },
+  {
+    id: "replyall", icon: "📧", title: "Reply-all",
+    body: "Someone in Payroll replied-all to a 3,000-person list to ask what a 'CMS' is. There are now 140 replies, mostly 'please remove me from this list.' Your launch announcement goes to the same list tomorrow.",
+    options: [
+      { label: "Ask IT to lock the thread first", cost: 1, mood: { theo: 1 }, hint: "An hour of forms.",
+        note: "IT locked the thread. Your announcement went out to a quiet inbox.",
+        talk: { who: "theo", line: "{name} used the proper channel. [pause] There's a form. Almost nobody knows. I know." } },
+      { label: "Reply-all: 'Please stop replying all'", cost: 0, mood: { theo: -1, brenda: -1, dusty: 1 }, damage: 4, hint: "Free. Takes ten seconds.",
+        note: "Your reply was number 141.",
+        talk: { who: "brenda", line: "Their reply was number 141. [pause] Seventeen people replied-all to agree with them. Dusty replied-all to agree with the seventeen." },
+        scene: { fmt: "email", from: "IT Help Desk", to: "All Staff", subject: "Re: Re: Re: what is a CMS", body: "This thread now has 960 messages. The new-website announcement sent the next morning was opened by 14 people. Please do not reply to this message. Several of you already have." } },
+      { label: "Ignore it", cost: 0, damage: 4, hint: "Free.",
+        note: "You muted the thread.",
+        talk: { who: "kit", line: "Our launch email is under 140 emails asking what a CMS is. [pause] We are the CMS." },
+        scene: { fmt: "email", from: "Payroll", to: "Web Services", subject: "what is a CMS (sorry)", body: "Hi, sorry, I started the thread. I didn't see your launch announcement until today, under the thread. Is the new website live? What is it? Sorry. Not replying all." } },
+    ],
+  },
+  {
+    id: "calendar", icon: "📆", title: "The shared calendar",
+    body: "The big conference room is booked every day of launch week. The booking says 'HOLD – ATHLETICS.' Dusty made it in August, 'just in case.' Your team needs somewhere to run the launch from.",
+    options: [
+      { label: "Ask Dusty nicely, in person", cost: 1, mood: { dusty: 1 }, hint: "An hour, including the small talk.",
+        note: "Dusty gave you the room for launch week.",
+        talk: { who: "dusty", line: "{name} came to my office and asked. In person. [pause] Nobody does that anymore. I gave them the room and a foam finger." } },
+      { label: "Book over the hold", cost: 0, mood: { dusty: -1, kit: 1 }, hint: "Free. Dusty will find out.",
+        note: "You booked over Dusty's hold. Kit has a room.",
+        talk: { who: "dusty", line: "Somebody booked over my hold. [pause] A hold is a promise. To myself." } },
+      { label: "Run the launch from your desks", cost: 0, mood: { kit: -1 }, hint: "Free.",
+        note: "You'll launch from your desks.",
+        talk: { who: "kit", line: "We're launching a website from a hallway. [pause] Someone asked me for directions to the Registrar. Twice." } },
+    ],
+  },
+  {
+    id: "vendor", icon: "📨", title: "4:55 PM on a Friday",
+    body: "An email from the new system's vendor arrives at 4:55 PM on Friday: 'Heads up! A small change to how news stories load goes live Monday. Should be fine!'",
+    options: [
+      { label: "Stay and test it with Kit", cost: 3, mood: { kit: -1 }, hint: "Kit stays late too.",
+        note: "You tested it. It wasn't fine. Now it is.",
+        talk: { who: "kit", line: "It's Friday. It's 7 PM. [pause] It wasn't fine. It is now. The building turns off the heat at six." } },
+      { label: "Deal with it Monday", cost: 0, damage: 6, hint: "Free.",
+        note: "You logged off at 4:56.",
+        talk: { who: "kit", line: "We logged off at 4:56. [pause] Best weekend of my life. I don't want to talk about Monday." },
+        scene: { fmt: "social", name: "Central State Alumni", handle: "@csu_alumni_unofficial", text: "every news story on the new central state homepage is titled 'undefined'. honestly the most accurate headline the university has ever run", likes: 4700 } },
+    ],
+  },
+];
+
+export const OFFICE_BY_ID = Object.fromEntries(OFFICE.map((x) => [x.id, x]));

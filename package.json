@@ -2,7 +2,7 @@
   "name": "cutover",
   "private": true,
   "type": "module",
-  "description": "Cutover: a CMS-migration triage card game. Static site, no build step.",
+  "description": "Cutover: an office comedy about a CMS migration. Static site, no build step.",
   "scripts": {
     "sim": "node tools/sim.mjs",
     "serve": "python3 -m http.server 8000"
