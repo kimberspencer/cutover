@@ -6,7 +6,7 @@ An office comedy first, a website migration second. A documentary crew follows t
 
 A run takes about 6 minutes. Everything in the game is fictional: the university, people, offices, vendors and numbers.
 
-Designed and directed by Kim Hannush. Built with Claude Code over 5 iterations.
+Designed and directed by Kim Hannush. Built with Claude Code over 6 iterations.
 
 ## Play
 
@@ -25,21 +25,22 @@ Each version is a self-contained folder that stays playable forever:
 
 | Folder | Notes |
 |---|---|
-| `v5/` | **Latest.** The whole cast on one screen, with your name field in your own row. Hours are a row of coffee cups that drain as you spend them (extra hours make a second row), and buttons show their cost in cups. Mood changes bounce the face and say it in words ("Theo didn't love that. Now annoyed."). No tip boxes: one line of guidance on the first card only. Plainer words ("Find out who's right"). Drier talking heads, and office chores spread across the cast. |
+| `v6/` | **Latest.** Built on one rule: don't make the player think. Three live grade bars (pages, coworkers, junk) and an "on track for" letter at the top move the moment you choose. Hours are a laptop battery ("8 of 12 hours"), and pressing or hovering a choice lights the cells it would use before they drain. Cost pills, narration lines and launch-day scenes are gone; request and office cards are one line. Desktop cast screen: you on top, coworkers in a 2x2 grid. Talking heads and mood words stay. |
+| `v5/` | Archived. The whole cast on one screen, with your name field in your own row. Hours are a row of coffee cups that drain as you spend them (extra hours make a second row), and buttons show their cost in cups. Mood changes bounce the face and say it in words ("Theo didn't love that. Now annoyed."). No tip boxes: one line of guidance on the first card only. Plainer words ("Find out who's right"). Drier talking heads, and office chores spread across the cast. |
 | `v4/` | Archived. Office comedy in a deadpan mockumentary style. Type your name, then meet the cast: you, Kit (your teammate), Dusty, Brenda and Theo, each with a plain-words job, an office trait and a line. Talking heads after key choices. Requests are real tradeoffs: helping one person can annoy another, a yes can lead to a bigger ask, and extra work lands on Kit, whose mood counts. Office-life cards replace surprises. The header scrolls with the page so it never covers a card. |
 | `v3/` | Archived. Redesigned for people who have never worked on a website: 4 weeks of 4 cards, plain-language page cards (what it is, who uses it, the owner's claim, an optional 1-hour check), three recurring people with two-step stories, two surprises, a launch-day reveal of what your choices caused, and a report card with three graded categories and tips. Bright, modern look. No clock. |
 | `v2/` | Archived. The data lies (source tags, Audit), a 2-minute real-time clock per week (Relaxed mode turns it off), five recurring people with moods, grudges and escalating request chains, loud consequences (email threads, broken-page screenshots, news stories, social posts) that favor the week before launch, and 8 surprise cards. |
 | `v1/` | MVP: 8 weeks, 60 pages, 15 stakeholder requests, 15 events, delayed consequences, launch report, local high scores. |
 
-To start a new version, copy the latest folder (`cp -r v5 v6`), then in the copy:
+To start a new version, copy the latest folder (`cp -r v6 v7`), then in the copy:
 
-1. Change the storage namespace in `v6/js/storage.js` (`cutover.v6.`) so saves never collide.
-2. Update the version label in `v6/index.html`.
+1. Change the storage namespace in `v7/js/storage.js` (`cutover.v7.`) so saves never collide.
+2. Update the version label in `v7/index.html`.
 3. Add a row to the table in the root `index.html`.
 
 ## Saving
 
-Progress autosaves to `localStorage` after every decision, and reopening the page resumes on the exact card (v2 also saves the clock every few seconds). Keys are namespaced per version (`cutover.v1.*` through `cutover.v5.*`), each with `save`, `scores` (top 5) and `prefs`. From v4 on, `prefs` also remembers your name.
+Progress autosaves to `localStorage` after every decision, and reopening the page resumes on the exact card (v2 also saves the clock every few seconds). Keys are namespaced per version (`cutover.v1.*` through `cutover.v6.*`), each with `save`, `scores` (top 5) and `prefs`. From v4 on, `prefs` also remembers your name.
 
 ## Deploy (GitHub Pages)
 
@@ -53,7 +54,7 @@ Every push to that branch redeploys. The site is at `https://<user>.github.io/cu
 
 ## Editing content
 
-All text and numbers are in plain data files, so you can edit them without touching game logic. For v5:
+All text and numbers are in plain data files, so you can edit them without touching game logic. For v6 (the same files as v5, under `v6/`; v6 doesn't show the launch-day scenes in `pages.js`):
 
 | File | What's in it |
 |---|---|
@@ -73,7 +74,9 @@ Writing rules for v5: traits come from the job and ordinary office life, never g
 node tools/sim.mjs 1000
 ```
 
-Add `--v4`, `--v3`, `--v2` or `--v1` to run an older version's simulator.
+Add `--v5`, `--v4`, `--v3`, `--v2` or `--v1` to run an older version's simulator.
+
+v6 uses the same scoring as v5 and v4. Its live "on track for" letter is the score of the choices made so far. At the start of week 4 it matches the final grade about 71% of the time, and the final score is within about 7 points on average.
 
 Grade cutoffs are fixed school-style (A 90, B 80, C 70, D 60) and are not moved to hit targets. v5 changed who asks for what, not the numbers, so results match v4 within a point. Results at v4 (1,000 runs each). "Careful pages" checks when the numbers and the owner disagree; "reads people" gives the best answer to each request and office card:
 

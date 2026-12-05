@@ -1,7 +1,7 @@
-// Balance simulator for the latest version (v5).
+// Balance simulator for the latest version (v6).
 // Bots see what a player sees: the numbers and the owner's claim, until they check.
-// Usage: node tools/sim.mjs [runs] [--v4 | --v3 | --v2 | --v1]
-for (const v of ["v1", "v2", "v3", "v4"]) {
+// Usage: node tools/sim.mjs [runs] [--v5 | --v4 | --v3 | --v2 | --v1]
+for (const v of ["v1", "v2", "v3", "v4", "v5"]) {
   if (process.argv.includes(`--${v}`)) {
     process.argv = process.argv.filter((a) => a !== `--${v}`);
     await import(`./sim-${v}.mjs`);
@@ -9,9 +9,9 @@ for (const v of ["v1", "v2", "v3", "v4"]) {
   }
 }
 
-const G = await import("../v5/js/state.js");
-const { PAGE_BY_ID } = await import("../v5/data/pages.js");
-const { regrets } = await import("../v5/js/scoring.js");
+const G = await import("../v6/js/state.js");
+const { PAGE_BY_ID } = await import("../v6/data/pages.js");
+const { regrets } = await import("../v6/js/scoring.js");
 
 const RUNS = Number(process.argv[2] || 1000);
 const ok = (ch, k) => ch.find((c) => c.key === k && c.enabled);
@@ -67,7 +67,7 @@ const STRATEGIES = {
 function play(seed, strat) {
   const s = G.newGame(seed, { name: "Sim" });
   let guard = 0;
-  while (s.screen !== "reveal" && guard++ < 300) {
+  while (s.screen !== "closing" && guard++ < 300) {
     if (s.screen === "talk") { G.endTalk(s); continue; }
     if (s.screen === "weekEnd") { G.nextWeek(s); continue; }
     const card = G.currentCard(s);
@@ -78,7 +78,7 @@ function play(seed, strat) {
 }
 
 const GRADES = ["A", "B", "C", "D", "F"];
-console.log(`v5 · ${RUNS} runs per strategy\n`);
+console.log(`v6 · ${RUNS} runs per strategy\n`);
 console.log("strategy".padEnd(32), "mean", " min", " max", "  pages clean people", "  " + GRADES.map((g) => g.padStart(4)).join(""), "  left  talks");
 for (const [name, strat] of Object.entries(STRATEGIES)) {
   const scores = [], parts = { pages: 0, cleanup: 0, people: 0 }, grades = {};
